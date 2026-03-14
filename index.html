@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Dashboard - ฝ่ายขาย</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Prompt', sans-serif; }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding-bottom: 20px;
+        }
+        
+        .header {
+            background: linear-gradient(90deg, #0f3460 0%, #16213e 100%);
+            padding: 15px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header p { color: #888; font-size: 12px; margin-top: 3px; }
+        
+        .filters {
+            background: rgba(255,255,255,0.05);
+            padding: 15px;
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .filter-group { flex-shrink: 0; }
+        
+        .filter-group label {
+            font-size: 10px;
+            color: #888;
+            display: block;
+            margin-bottom: 3px;
+        }
+        
+        .filter-group select {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            min-width: 120px;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            padding: 15px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, rgba(0,217,255,0.15) 0%, rgba(0,255,136,0.15) 100%);
+            border: 1px solid rgba(0,217,255,0.3);
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+        }
+        
+        .stat-card h3 {
+            font-size: 11px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .value {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .charts {
+            padding: 0 15px 15px;
+        }
+        
+        .chart-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .chart-card h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 250px;
+        }
+        
+        .table-section { padding: 0 15px 15px; }
+        
+        .table-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+            overflow-x: auto;
+        }
+        
+        .table-card h3 { font-size: 14px; margin-bottom: 10px; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        
+        th, td { padding: 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        
+        th { background: rgba(0,217,255,0.2); color: #00d9ff; font-size: 10px; }
+        
+        td { color: #ccc; }
+        
+        .refresh-btn {
+            background: linear-gradient(90deg, #00d9ff, #00ff88);
+            border: none;
+            color: #1a1a2e;
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 12px;
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #888;
+        }
+        
+        @media (max-width: 480px) {
+            .stats { grid-template-columns: 1fr 1fr; }
+            .header h1 { font-size: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 Sales Dashboard - ฝ่ายขาย</h1>
+        <p>ข้อมูลการขาย | Mobile Version</p>
+    </div>
+    
+    <div class="filters">
+        <div class="filter-group">
+            <label>🏢 แผนก</label>
+            <select id="deptFilter" onchange="filterData()">
+                <option value="">ทั้งหมด</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>👤 พนักงาน</label>
+            <select id="salesmanFilter" onchange="filterData()">
+                <option value="">ทั้งหมด</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>📅 เดือน</label>
+            <select id="monthFilter" onchange="filterData()">
+                <option value="">ทั้งหมด</option>
+                <option value="01">มกราคม</option>
+                <option value="02">กุมภาพันธ์</option>
+                <option value="03">มีนาคม</option>
+            </select>
+        </div>
+    </div>
+    
+    <div class="stats">
+        <div class="stat-card">
+            <h3>💰 ยอดขายรวม</h3>
+            <div class="value" id="totalSales">-</div>
+        </div>
+        <div class="stat-card">
+            <h3>📦 จำนวนรายการ</h3>
+            <div class="value" id="totalOrders">-</div>
+        </div>
+        <div class="stat-card">
+            <h3>🏢 จำนวนแผนก</h3>
+            <div class="value" id="totalDepts">-</div>
+        </div>
+        <div class="stat-card">
+            <h3>👥 พนักงานขาย</h3>
+            <div class="value" id="totalSalesman">-</div>
+        </div>
+    </div>
+    
+    <div class="charts">
+        <div class="chart-card">
+            <h3>📊 ยอดขายตามแผนก</h3>
+            <div class="chart-container">
+                <canvas id="deptChart"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <h3>📈 ยอดขายตามเดือน</h3>
+            <div class="chart-container">
+                <canvas id="monthChart"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <h3>📦 ยอดขายตามกลุ่มสินค้า</h3>
+            <div class="chart-container">
+                <canvas id="segmentChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="table-section">
+        <div class="table-card">
+            <h3>📋 รายการล่าสุด</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>วันที่</th>
+                        <th>พนักงาน</th>
+                        <th>แผนก</th>
+                        <th>ยอดขาย</th>
+                    </tr>
+                </thead>
+                <tbody id="salesTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Data from Google Sheets
+        const rawData = [
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"CLOZAPIN 100","amount":8177.57},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"CEEMOL 325","amount":1121.50},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"GLYCOLATE","amount":5607.48},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"FOLIC","amount":33644.86},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"SONERIPER","amount":925.23},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"ALTONE","amount":13457.94},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"NAMEDIA","amount":9106.54},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"POLYXIT","amount":22897.20},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"GLUZOLYTE","amount":18252.34},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"GLUZOLYTE","amount":21000.00},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"NAMEDIA","amount":14661.68},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"NAMEDIA","amount":5151.40},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"SONERIPER","amount":18504.67},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"GLUZOLYTE","amount":72714.96},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"GLUZOLYTE","amount":15602.80},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"PH","item":"FOLIC","amount":3831.78},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"PH","item":"CESOLINE W","amount":6635.51},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"CL","item":"ACYVIR 400","amount":5532.71},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"CL","item":"ACYVIR 400","amount":4429.91},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"NAMEDIA","amount":9906.54},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"VERMINE 40","amount":2336.45},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"HISTATAB","amount":2570.09},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"HISTATAB","amount":1028.04},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"GLYCOLATE","amount":3644.86},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"POGETOL 50","amount":1775.70},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"PHAMAMIN","amount":3271.03},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"LAPRIL 20","amount":29906.54},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"POVANIL 0.5","amount":5841.12},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"TRAZODONE","amount":3738.32},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"FLUTINE","amount":4906.54},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"CL","item":"VOLCIDOL S","amount":13598.13},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"POGETOL 50","amount":3551.40},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"GLUZOLYTE","amount":27084.11},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"GLUZOLYTE","amount":46514.02},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"NAMEDIA","amount":17336.45},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"GLUZOLYTE","amount":37616.82},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"CEMOL CENTRAL","amount":22429.91},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"COLCHILY","amount":4859.81},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"POLYHADON","amount":841.12},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"CESOLINE W","amount":88551.40},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"ANTA 0.5","amount":4112.15},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"POLYHADON","amount":841.12},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"MEFPA","amount":3154.21},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"ORTRIP 25","amount":5607.48},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"CEEMOL","amount":448.60},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"VERMINE 40","amount":747.67},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"SONERIPER","amount":925.23},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"ALTONE","amount":13457.94},
+            {"salesman":"A01","dept":"A","month":"01","year":"2025","segment":"GH","item":"ALTONE","amount":710.28}
+        ];
+        
+        let allData = [...rawData];
+        let charts = {};
+        
+        function formatCurrency(num) {
+            return new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num);
+        }
+        
+        function filterData() {
+            const dept = document.getElementById('deptFilter').value;
+            const salesman = document.getElementById('salesmanFilter').value;
+            const month = document.getElementById('monthFilter').value;
+            
+            return allData.filter(d => {
+                return (!dept || d.dept === dept) &&
+                       (!salesman || d.salesman === salesman) &&
+                       (!month || d.month === month);
+            });
+        }
+        
+        function updateStats(data) {
+            const totalSales = data.reduce((sum, d) => sum + d.amount, 0);
+            document.getElementById('totalSales').textContent = formatCurrency(totalSales);
+            document.getElementById('totalOrders').textContent = data.length;
+            document.getElementById('totalDepts').textContent = [...new Set(data.map(d => d.dept))].length;
+            document.getElementById('totalSalesman').textContent = [...new Set(data.map(d => d.salesman))].length;
+        }
+        
+        function aggregateByField(data, field) {
+            const agg = {};
+            data.forEach(d => {
+                const key = d[field];
+                agg[key] = (agg[key] || 0) + d.amount;
+            });
+            return agg;
+        }
+        
+        function createCharts(data) {
+            const deptData = aggregateByField(data, 'dept');
+            const monthData = aggregateByField(data, 'month');
+            const segmentData = aggregateByField(data, 'segment');
+            
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#fff', font: { size: 10 } } } }
+            };
+            
+            Object.values(charts).forEach(chart => chart && chart.destroy());
+            
+            // Dept Chart
+            charts.dept = new Chart(document.getElementById('deptChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(deptData),
+                    datasets: [{ data: Object.values(deptData), backgroundColor: ['#00d9ff', '#00ff88', '#ff6b6b', '#ffd93d'] }]
+                },
+                options: chartOptions
+            });
+            
+            // Month Chart
+            charts.month = new Chart(document.getElementById('monthChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม'],
+                    datasets: [{ label: 'ยอดขาย', data: [Object.values(monthData)[0]||0, 0, 0], backgroundColor: '#00d9ff' }]
+                },
+                options: {
+                    ...chartOptions,
+                    scales: {
+                        y: { ticks: { color: '#fff' }, grid: { color: 'rgba(255,255,255,0.1)' } },
+                        x: { ticks: { color: '#fff' }, grid: { display: false } }
+                    }
+                }
+            });
+            
+            // Segment Chart
+            charts.segment = new Chart(document.getElementById('segmentChart'), {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(segmentData),
+                    datasets: [{ data: Object.values(segmentData), backgroundColor: ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#00d9ff'] }]
+                },
+                options: chartOptions
+            });
+        }
+        
+        function updateTable(data) {
+            const tbody = document.getElementById('salesTable');
+            tbody.innerHTML = data.slice(0, 10).map(d => `
+                <tr>
+                    <td>${d.month}/2025</td>
+                    <td>${d.salesman}</td>
+                    <td>${d.dept}</td>
+                    <td>${formatCurrency(d.amount)}</td>
+                </tr>
+            `).join('');
+        }
+        
+        function populateFilters(data) {
+            const depts = [...new Set(data.map(d => d.dept))].sort();
+            const salesmen = [...new Set(data.map(d => d.salesman))].sort();
+            
+            const fillSelect = (id, values) => {
+                const select = document.getElementById(id);
+                select.innerHTML = '<option value="">ทั้งหมด</option>';
+                values.forEach(v => { select.innerHTML += `<option value="${v}">${v}</option>`; });
+            };
+            
+            fillSelect('deptFilter', depts);
+            fillSelect('salesmanFilter', salesmen);
+        }
+        
+        function loadData() {
+            const data = filterData();
+            populateFilters(allData);
+            updateStats(data);
+            createCharts(data);
+            updateTable(data);
+        }
+        
+        // Initial load
+        loadData();
+    </script>
+</body>
+</html>
